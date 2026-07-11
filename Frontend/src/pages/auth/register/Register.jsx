@@ -1,49 +1,18 @@
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, NavLink } from 'react-router';
-import { loginUser } from '../authSlice';
-import { useEffect, useState } from 'react';
-import SocialSphere from '../assets/socialsphere.png';
+import React from 'react';
+import { NavLink } from 'react-router';
+import { useRegister } from './hooks/useRegister';
+import SocialSphere from '../../../assets/socialsphere.png';
 
-// Schema validation
-const loginSchema = z.object({
-  email: z.string().email("Invalid email"),
-  password: z.string().min(8, "Password should contain at least 8 characters")
-});
-
-function Login() {
-  const [showPassword, setShowPassword] = useState(false);
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const { isAuthenticated, loading, error } = useSelector((state) => state.auth);
-
-  const { register, handleSubmit, formState: { errors }, setError } = useForm({
-    resolver: zodResolver(loginSchema)
-  });
-
-  useEffect(() => {
-    if (isAuthenticated)
-      navigate('/home');
-  }, [isAuthenticated, navigate]);
-
-  // Show backend errors in the form
-  useEffect(() => {
-    if (error) {
-      if (error.toLowerCase().includes('email')) {
-        setError('email', { type: 'server', message: error });
-      } else if (error.toLowerCase().includes('password')) {
-        setError('password', { type: 'server', message: error });
-      } else {
-        setError('email', { type: 'server', message: error });
-      }
-    }
-  }, [error, setError]);
-
-  const onSubmit = (data) => {
-    dispatch(loginUser(data));
-  };
+function Register() {
+  const {
+    showPassword,
+    setShowPassword,
+    loading,
+    errors,
+    register,
+    handleSubmit,
+    onSubmit,
+  } = useRegister();
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50">
@@ -58,11 +27,29 @@ function Login() {
           </div>
         </div>
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-semibold text-gray-800 mb-2">Welcome back to SocialSphere</h2>
-          <p className="text-gray-600">Sign in to your account</p>
+          <h2 className="text-2xl font-semibold text-gray-800 mb-2">Create your account</h2>
+          <p className="text-gray-600">Join our SocialSphere community</p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          {/* First Name */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              First Name
+            </label>
+            <input
+              {...register('firstName')}
+              type="text"
+              placeholder="Enter your first name"
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+                errors.firstName ? 'border-red-500' : 'border-gray-300'
+              }`}
+            />
+            {errors.firstName && (
+              <p className="text-red-600 text-sm mt-1">{errors.firstName.message}</p>
+            )}
+          </div>
+
           {/* Email */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -98,7 +85,7 @@ function Login() {
             <input
               {...register('password')}
               type={showPassword ? 'text' : 'password'}
-              placeholder="••••••••"
+              placeholder="Create a password"
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 ${
                 errors.password ? 'border-red-500' : 'border-gray-300'
               }`}
@@ -116,15 +103,15 @@ function Login() {
               loading ? 'opacity-70 cursor-not-allowed' : ''
             }`}
           >
-            {loading ? 'Signing in...' : 'Sign in'}
+            {loading ? 'Creating account...' : 'Create account'}
           </button>
         </form>
 
         <div className="mt-6 text-center">
           <p className="text-gray-600 text-sm">
-            Don't have an account?{' '}
-            <NavLink to="/" className="text-blue-600 hover:text-blue-500 font-medium">
-              Create account
+            Already have an account?{' '}
+            <NavLink to="/login" className="text-blue-600 hover:text-blue-500 font-medium">
+              Sign in
             </NavLink>
           </p>
         </div>
@@ -133,4 +120,4 @@ function Login() {
   );
 }
 
-export default Login;
+export default Register;

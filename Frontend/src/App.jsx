@@ -2,17 +2,17 @@ import { Routes, Route, Navigate } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import { checkAuth } from './authSlice';
 import { useEffect } from 'react';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Home from './pages/Home';
+import Login from './pages/auth/login/Login';
+import Register from './pages/auth/register/Register';
+import Home from './pages/home/Home';
 import Explore from './pages/Explore';
 import Notifications from './pages/Notifications';
-import Messages from './pages/Messages';
+import Messages from './pages/messages/Messages';
 import Community from './pages/Community';
 import Trending from './pages/Trending';
-import Profile from './pages/Profile';
-import Edit from './pages/Edit';
-import GetUseProfile from './pages/GetUseProfile';
+import Profile from './pages/profile/Profile';
+import Edit from './pages/edit/Edit';
+import GetUseProfile from './pages/getUseProfile/GetUseProfile';
 import Saved from './pages/Saved';
 
 

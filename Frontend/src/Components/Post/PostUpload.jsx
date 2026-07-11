@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import API from "../utils/axiosClient";
+import API from "../../utils/axiosClient";
 import { Camera } from "lucide-react";
 
 export default function PostUpload({ onUpload }) {
@@ -65,7 +65,13 @@ export default function PostUpload({ onUpload }) {
         <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-md">
           <Camera className="w-4 h-4" />
           <span className="text-sm text-gray-700">Photo/Video</span>
-          <input ref={ref} type="file" accept="image/*,video/*" onChange={onPick} className="hidden" />
+          <input
+            ref={ref}
+            type="file"
+            accept="image/*,video/*"
+            onChange={onPick}
+            className="hidden"
+          />
         </label>
 
         <input
@@ -78,7 +84,7 @@ export default function PostUpload({ onUpload }) {
         <button
           onClick={handleUpload}
           disabled={uploading}
-          className="ml-2 bg-blue-600 text-white px-4 py-2 rounded-md disabled:opacity-50"
+          className="ml-2 bg-blue-600 text-white px-4 py-2 rounded-md disabled:opacity-50 cursor-pointer"
         >
           {uploading ? "Posting..." : "Post"}
         </button>
@@ -89,9 +95,17 @@ export default function PostUpload({ onUpload }) {
       {preview && (
         <div className="mt-3 rounded-md overflow-hidden bg-gray-50">
           {file.type.startsWith("image/") ? (
-            <img src={preview} alt="preview" className="w-full object-cover max-h-[40vh]" />
+            <img
+              src={preview}
+              alt="preview"
+              className="w-full object-cover max-h-[40vh]"
+            />
           ) : (
-            <video controls src={preview} className="w-full object-contain max-h-[40vh]" />
+            <video
+              controls
+              src={preview}
+              className="w-full object-contain max-h-[40vh]"
+            />
           )}
         </div>
       )}
