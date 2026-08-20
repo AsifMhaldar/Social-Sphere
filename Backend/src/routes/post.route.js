@@ -11,6 +11,10 @@ const {
   likePost,
   getUserPosts,
   getPost,
+  getReels,
+  getExplorePosts,
+  toggleSavePost,
+  getSavedPosts,
 } = require('../controllers/post.controller');
 
 const { commentOnPost } = require('../controllers/commentOnPost');
@@ -32,6 +36,18 @@ postRouter.get('/feed', userMiddleware, getFeed);
 
 // Get user posts (for profile page) - ✅ NEW ROUTE
 postRouter.get('/user/:id/posts', userMiddleware, getUserPosts);
+
+// Get reels (video-only feed) - ✅ NEW ROUTE
+postRouter.get('/reels', userMiddleware, getReels);
+
+// Get explore posts (pagination, optional type filter) - ✅ NEW ROUTE
+postRouter.get('/explore', userMiddleware, getExplorePosts);
+
+// Get my saved posts - ✅ NEW ROUTE
+postRouter.get('/saved', userMiddleware, getSavedPosts);
+
+// Save / unsave a post - ✅ NEW ROUTE
+postRouter.put('/:id/save', userMiddleware, toggleSavePost);
 
 // Get single post with details - ✅ NEW ROUTE
 postRouter.get('/:id', userMiddleware, getPost);

@@ -13,7 +13,12 @@ const {
     getFollowing,
     getSuggestedUsers,
     getUserProfile,
-    getLikes
+    getLikes,
+    acceptFollowRequest,
+    declineFollowRequest,
+    cancelFollowRequest,
+    getNotifications,
+    searchUsers
 } = require('../controllers/profile.controller');
 const upload = require('../config/multerConfig')
 
@@ -28,6 +33,13 @@ profileRouter.get('/getUserPosts/:id',userMiddleware, getUserPosts);
 profileRouter.get('/followers/:id', userMiddleware, getFollowers);
 profileRouter.get('/following/:id', userMiddleware, getFollowing);
 profileRouter.get('/suggested', userMiddleware, getSuggestedUsers);
+profileRouter.get('/search', userMiddleware, searchUsers);
+
+// Follow requests + notifications
+profileRouter.get('/notifications', userMiddleware, getNotifications);
+profileRouter.post('/follow-request/:id/accept', userMiddleware, acceptFollowRequest);
+profileRouter.post('/follow-request/:id/decline', userMiddleware, declineFollowRequest);
+profileRouter.post('/follow-request/:id/cancel', userMiddleware, cancelFollowRequest);
 
 
 module.exports = profileRouter;

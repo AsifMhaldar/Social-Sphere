@@ -1,5 +1,6 @@
 const Post = require("../models/post.model");
 const User = require("../models/user.model");
+const Notification = require("../models/notification.model");
 const cloudinary = require("../config/cloudinary");
 
 // CREATE POST
@@ -233,11 +234,7 @@ const getPost = async (req, res) => {
 
     const post = await Post.findById(id)
       .populate("user", "firstName lastName profilePic")
-      .populate("likes", "firstName lastName profilePic")
-      .populate({
-        path: "comments.user",
-        select: "firstName lastName profilePic"
-      });
+      .populate("likes", "firstName lastName profilePic");
 
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
@@ -264,17 +261,7 @@ const getPost = async (req, res) => {
         lastName: like.lastName,
         profilePic: like.profilePic
       })),
-      comments: post.comments.map(comment => ({
-        _id: comment._id,
-        text: comment.text,
-        user: {
-          _id: comment.user._id,
-          firstName: comment.user.firstName,
-          lastName: comment.user.lastName,
-          profilePic: comment.user.profilePic
-        },
-        createdAt: comment.createdAt
-      })),
+      comments: [],
       isLiked,
       createdAt: post.createdAt,
     };
@@ -283,6 +270,224 @@ const getPost = async (req, res) => {
   } catch (err) {
     console.error("getPost error:", err);
     res.status(500).json({ message: "Failed to get post" });
+  }
+};
+
+// GET REELS (video-only feed with pagination)
+const getReels = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const skip = parseInt(req.query.skip, 10) || 0;
+    const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50);
+
+    const me = await User.findById(userId).select("following saved");
+    const following = me?.following?.map((id) => id.toString()) || [];
+    const saved = me?.saved?.map((id) => id.toString()) || [];
+
+    const pendingRequests = await Notification.find({
+      actor: userId,
+      type: "follow_request",
+      status: "pending",
+    }).select("recipient");
+    const pendingSet = new Set(
+      pendingRequests.map((n) => n.recipient.toString())
+    );
+
+    const posts = await Post.find({ mediaType: "video" })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit + 1)
+      .populate("user", "firstName profilePic")
+      .populate("likes", "firstName lastName profilePic");
+
+    const hasMore = posts.length > limit;
+    const pagePosts = hasMore ? posts.slice(0, limit) : posts;
+
+    const formattedPosts = pagePosts.map((post) => {
+      const owner = post.user || {};
+      const isLiked = post.likes.some((like) => like._id.toString() === userId);
+
+      return {
+        _id: post._id,
+        caption: post.caption,
+        mediaUrl: post.mediaUrl,
+        mediaType: post.mediaType,
+        user: {
+          _id: owner._id || null,
+          username: owner.firstName || owner.username || "Unknown",
+          avatar: owner.profilePic || owner.avatar || null,
+          isFollowing: following.includes((owner._id || "").toString()),
+          followRequestPending: pendingSet.has((owner._id || "").toString()),
+        },
+        likesCount: post.likes.length,
+        likes: post.likes.map((like) => ({
+          _id: like._id,
+          firstName: like.firstName,
+          lastName: like.lastName,
+          profilePic: like.profilePic,
+        })),
+        isLiked,
+        isSaved: saved.includes(post._id.toString()),
+        createdAt: post.createdAt,
+      };
+    });
+
+    res.status(200).json({
+      posts: formattedPosts,
+      hasMore,
+      nextSkip: skip + pagePosts.length,
+    });
+  } catch (err) {
+    console.error("getReels error:", err);
+    res.status(500).json({ message: "Failed to get reels" });
+  }
+};
+
+// GET EXPLORE POSTS (pagination, mixed media, optional type filter)
+const getExplorePosts = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const skip = parseInt(req.query.skip, 10) || 0;
+    const limit = Math.min(parseInt(req.query.limit, 10) || 30, 50);
+    const type = req.query.type;
+
+    const me = await User.findById(userId).select("following saved");
+    const following = me?.following?.map((id) => id.toString()) || [];
+    const saved = me?.saved?.map((id) => id.toString()) || [];
+
+    const pendingRequests = await Notification.find({
+      actor: userId,
+      type: "follow_request",
+      status: "pending",
+    }).select("recipient");
+    const pendingSet = new Set(
+      pendingRequests.map((n) => n.recipient.toString())
+    );
+
+    const filter = type === "video" ? { mediaType: "video" } : {};
+    const posts = await Post.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit + 1)
+      .populate("user", "firstName profilePic")
+      .populate("likes", "firstName lastName profilePic");
+
+    const hasMore = posts.length > limit;
+    const pagePosts = hasMore ? posts.slice(0, limit) : posts;
+
+    const formattedPosts = pagePosts.map((post) => {
+      const owner = post.user || {};
+      const isLiked = post.likes.some((like) => like._id.toString() === userId);
+
+      return {
+        _id: post._id,
+        caption: post.caption,
+        mediaUrl: post.mediaUrl,
+        mediaType: post.mediaType,
+        user: {
+          _id: owner._id || null,
+          username: owner.firstName || owner.username || "Unknown",
+          avatar: owner.profilePic || owner.avatar || null,
+          isFollowing: following.includes((owner._id || "").toString()),
+          followRequestPending: pendingSet.has((owner._id || "").toString()),
+        },
+        likesCount: post.likes.length,
+        likes: post.likes.map((like) => ({
+          _id: like._id,
+          firstName: like.firstName,
+          lastName: like.lastName,
+          profilePic: like.profilePic,
+        })),
+        isLiked,
+        isSaved: saved.includes(post._id.toString()),
+        createdAt: post.createdAt,
+      };
+    });
+
+    res.status(200).json({
+      posts: formattedPosts,
+      hasMore,
+      nextSkip: skip + pagePosts.length,
+    });
+  } catch (err) {
+    console.error("getExplorePosts error:", err);
+    res.status(500).json({ message: "Failed to get explore posts" });
+  }
+};
+
+// TOGGLE SAVE / UNSAVE POST
+const toggleSavePost = async (req, res) => {
+  try {
+    const postId = req.params.id;
+    const userId = req.user.id;
+
+    const post = await Post.findById(postId);
+    if (!post) return res.status(404).json({ message: "Post not found" });
+
+    const me = await User.findById(userId);
+    if (!me) return res.status(404).json({ message: "User not found" });
+
+    const alreadySaved = me.saved.some((id) => id.toString() === postId);
+
+    if (alreadySaved) {
+      me.saved.pull(postId);
+    } else {
+      me.saved.push(postId);
+    }
+
+    await me.save();
+
+    res.status(200).json({ saved: !alreadySaved });
+  } catch (err) {
+    console.error("toggleSavePost error:", err);
+    res.status(500).json({ message: "Failed to toggle save" });
+  }
+};
+
+// GET SAVED POSTS
+const getSavedPosts = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const me = await User.findById(userId).select("saved");
+    const savedIds = me?.saved || [];
+
+    const posts = await Post.find({ _id: { $in: savedIds } })
+      .sort({ createdAt: -1 })
+      .populate("user", "firstName profilePic")
+      .populate("likes", "firstName lastName profilePic");
+
+    const formattedPosts = posts.map((post) => {
+      const owner = post.user || {};
+      const isLiked = post.likes.some((like) => like._id.toString() === userId);
+
+      return {
+        _id: post._id,
+        caption: post.caption,
+        mediaUrl: post.mediaUrl,
+        mediaType: post.mediaType,
+        user: {
+          _id: owner._id || null,
+          username: owner.firstName || owner.username || "Unknown",
+          avatar: owner.profilePic || owner.avatar || null,
+        },
+        likesCount: post.likes.length,
+        likes: post.likes.map((like) => ({
+          _id: like._id,
+          firstName: like.firstName,
+          lastName: like.lastName,
+          profilePic: like.profilePic,
+        })),
+        isLiked,
+        isSaved: true,
+        createdAt: post.createdAt,
+      };
+    });
+
+    res.status(200).json(formattedPosts);
+  } catch (err) {
+    console.error("getSavedPosts error:", err);
+    res.status(500).json({ message: "Failed to get saved posts" });
   }
 };
 
@@ -319,5 +524,9 @@ module.exports = {
   getFeed,
   getUserPosts, // ✅ Added
   getPost,       // ✅ Added
+  getReels,
+  getExplorePosts,
+  toggleSavePost,
+  getSavedPosts,
   cloudinaryWebhook,
 };

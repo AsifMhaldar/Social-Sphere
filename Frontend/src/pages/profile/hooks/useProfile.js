@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useState, useEffect, useRef } from 'react';
+import { useParams } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import axiosClient from '../../../utils/axiosClient';
+import { setUser } from '../../../authSlice';
 
 export function useProfile() {
   const [profile, setProfile] = useState(null);
@@ -10,8 +11,14 @@ export function useProfile() {
   const [postsLoading, setPostsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [likingPosts, setLikingPosts] = useState({});
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ firstName: "", lastName: "", bio: "" });
+  const [saving, setSaving] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const fileInputRef = useRef(null);
   const { userId } = useParams();
-  const navigate = useNavigate();
+  const dispatch = useDispatch();
   
   // Get user from Redux
   const { user, isAuthenticated } = useSelector((s) => s.auth);
@@ -113,9 +120,104 @@ export function useProfile() {
     }
   };
 
-  // Navigate to edit page
-  const handleEditProfile = () => {
-    navigate(`/edit/${userId}`);
+  // ── Inline edit profile ──────────────────────────────────────
+  const startEdit = () => {
+    if (profile?.user) {
+      setForm({
+        firstName: profile.user.firstName || "",
+        lastName:  profile.user.lastName  || "",
+        bio:       profile.user.bio        || "",
+      });
+    }
+    setPreviewUrl(profile?.user?.profilePic || "");
+    setSelectedFile(null);
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setEditing(false);
+    setSelectedFile(null);
+    setPreviewUrl(profile?.user?.profilePic || "");
+  };
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg","image/jpg","image/png","image/gif","image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      alert("Please select a valid image file (JPEG, PNG, GIF, WebP)");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File size should be less than 5MB");
+      return;
+    }
+
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setPreviewUrl(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleProfilePicClick = () => fileInputRef.current?.click();
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (!userId || saving) return;
+    setSaving(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("firstName", form.firstName);
+      formData.append("lastName",  form.lastName);
+      formData.append("bio",       form.bio);
+      if (selectedFile) {
+        formData.append("profilePic", selectedFile);
+      }
+
+      const response = await axiosClient.put(
+        `/profile/updateProfile/${userId}`,
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+      );
+
+      const updated = response.data;
+
+      setProfile((prev) => ({
+        ...prev,
+        user: {
+          ...prev.user,
+          firstName:  updated.firstName,
+          lastName:   updated.lastName,
+          bio:        updated.bio,
+          profilePic: updated.profilePic || prev.user.profilePic,
+        },
+      }));
+
+      dispatch(setUser({
+        ...user,
+        firstName:  updated.firstName,
+        lastName:   updated.lastName,
+        bio:        updated.bio,
+        profilePic: updated.profilePic || user?.profilePic,
+      }));
+
+      setPreviewUrl(updated.profilePic || "");
+      setSelectedFile(null);
+      setEditing(false);
+      alert("Profile updated successfully!");
+    } catch (err) {
+      console.error("Update error:", err);
+      alert(err.response?.data?.message || "Failed to update profile");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Refresh posts
@@ -135,8 +237,19 @@ export function useProfile() {
     userId,
     user,
     isAuthenticated,
+    editing,
+    form,
+    saving,
+    selectedFile,
+    previewUrl,
+    fileInputRef,
     handleLike,
-    handleEditProfile,
+    startEdit,
+    cancelEdit,
+    handleEditChange,
+    handleFileSelect,
+    handleProfilePicClick,
+    handleSaveProfile,
     refreshPosts,
   };
 }

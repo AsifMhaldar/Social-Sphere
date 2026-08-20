@@ -1,8 +1,11 @@
 import { NavLink } from "react-router-dom";
 import { MoreHorizontal } from "lucide-react";
 import SocialSphere from "../../../assets/socialsphere.png";
+import { useNotifications } from "../../../context/notificationContext";
 
 export default function Sidebar({ user, navItems }) {
+  const { pendingCount } = useNotifications();
+
   return (
     <aside className="hidden lg:block fixed left-0 top-0 w-72 h-screen bg-white border-r shadow-sm overflow-y-auto">
       <div className="p-6">
@@ -34,6 +37,11 @@ export default function Sidebar({ user, navItems }) {
             >
               <item.icon size={20} />
               <span>{item.label}</span>
+              {item.to === "/notifications" && pendingCount > 0 && (
+                <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
+                  {pendingCount > 99 ? "99+" : pendingCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

@@ -14,3 +14,18 @@ export const createConversation = (data) =>
 
 export const getAllUsers = () =>
   axiosClient.get(`/user/all`);
+
+export const uploadChatFile = (formData) =>
+  axiosClient.post(`/chat/upload`, formData);
+
+export const toggleReaction = (data) =>
+  axiosClient.post(`/chat/message/reaction`, data);
+
+export const deleteMessage = (messageId) =>
+  axiosClient.delete(`/chat/message/${messageId}`);
+
+export const blockUser = (userId) =>
+  axiosClient.post(`/user/block`, { userId });
+
+export const unblockUser = (userId) =>
+  axiosClient.post(`/user/unblock`, { userId });

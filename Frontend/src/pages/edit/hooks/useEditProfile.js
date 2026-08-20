@@ -15,7 +15,7 @@ export function useEditProfile() {
   const [error, setError]               = useState(null);
   const [editLoading, setEditLoading]   = useState(false);
   const [deleteLoading, setDeleteLoading] = useState({});
-  const [uploading, setUploading]       = useState(false);
+  const [uploading, setUploading] = useState(false); // eslint-disable-line no-unused-vars
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl]     = useState("");
 

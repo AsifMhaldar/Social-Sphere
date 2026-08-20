@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import axiosClient from '../../../utils/axiosClient';
+import { connectSocket } from '../../../utils/socket';
 
 export function useUserProfile() {
   const navigate = useNavigate();
@@ -31,6 +32,33 @@ export function useUserProfile() {
       setLoading(false);
     });
   }, [userId]);
+
+  // Listen for follow-request resolution (accepted/declined) so the
+  // button flips live without needing a refresh.
+  useEffect(() => {
+    if (!userId || !currentUser?._id) return;
+    const socket = connectSocket();
+    if (!socket) return;
+
+    const onResolved = ({ targetUserId, accepted }) => {
+      if (targetUserId?.toString() !== userId?.toString()) return;
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              user: {
+                ...prev.user,
+                isFollowing: Boolean(accepted),
+                followRequestPending: false,
+              },
+            }
+          : prev
+      );
+    };
+
+    socket.on('followRequestResolved', onResolved);
+    return () => socket.off('followRequestResolved', onResolved);
+  }, [userId, currentUser?._id]);
 
   const fetchProfile = async (id) => {
     try {
@@ -122,14 +150,34 @@ export function useUserProfile() {
         ...prev,
         user: {
           ...prev.user,
-          isFollowing: true,
-          followersCount: (prev.user.followersCount || 0) + 1
+          isFollowing: false,
+          followRequestPending: true,
         }
       }));
       
     } catch (error) {
-      alert(error.response?.data?.message || "Failed to follow user");
-      fetchProfile(userId);
+      alert(error.response?.data?.message || "Failed to send follow request");
+    } finally {
+      setFollowLoading(false);
+    }
+  };
+
+  const handleCancelRequest = async () => {
+    if (!userId || followLoading) return;
+
+    setFollowLoading(true);
+    try {
+      await axiosClient.post(`/profile/follow-request/${userId}/cancel`);
+
+      setProfile(prev => ({
+        ...prev,
+        user: {
+          ...prev.user,
+          followRequestPending: false,
+        }
+      }));
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to cancel follow request");
     } finally {
       setFollowLoading(false);
     }
@@ -184,6 +232,7 @@ export function useUserProfile() {
     fetchUserPosts,
     handleLike,
     handleFollow,
+    handleCancelRequest,
     handleUnfollow,
     goToMessages,
     goBack,

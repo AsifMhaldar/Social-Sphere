@@ -11,13 +11,13 @@ const app = express();
 const server = http.createServer(app); // 🔥 IMPORTANT
 
 const main = require("./config/db");
-const redisClient = require("./config/redis");
+// const redisClient = require("./config/redis");
 
 const authRouter = require("./routes/user.routes");
 const postRouter = require("./routes/post.route");
 const profileRouter = require("./routes/profile.routes");
 const chatRouter = require("./routes/chat.routes");
-const initializeSocket = require("./socket/socket");
+const { initializeSocket } = require("./socket/socket");
 const commentRouter = require("./routes/comment.routes");
 
 
@@ -52,8 +52,8 @@ const startServer = async () => {
     await main();
     console.log("✅ MongoDB connected");
 
-    await redisClient.connect();
-    console.log("✅ Redis connected");
+    // await redisClient.connect();
+    // console.log("✅ Redis connected");
 
     initializeSocket(server);
 

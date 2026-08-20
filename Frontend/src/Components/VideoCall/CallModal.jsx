@@ -5,10 +5,10 @@ import IncomingCall from "./IncomingCall";
 import ActiveCall from "./ActiveCall";
 
 export default function CallModal({
-  user,
   friend,
   callType,
   incomingOffer,
+  autoAccept,
   isOpen,
   onClose,
 }) {
@@ -18,12 +18,22 @@ export default function CallModal({
     callAccepted,
     isRinging,
     callFailed,
+    isMuted,
+    isCameraOff,
+    isScreenSharing,
+    isSpeakerOn,
     acceptCall,
     endCall,
+    toggleMute,
+    toggleCamera,
+    switchCamera,
+    shareScreen,
+    toggleSpeaker,
   } = useVideoCall({
     friend,
     callType,
     incomingOffer,
+    autoAccept,
     isOpen,
     onClose,
   });
@@ -59,6 +69,15 @@ export default function CallModal({
           formattedTime={formattedTime}
           localVideoRef={localVideoRef}
           remoteVideoRef={remoteVideoRef}
+          isMuted={isMuted}
+          isCameraOff={isCameraOff}
+          isScreenSharing={isScreenSharing}
+          isSpeakerOn={isSpeakerOn}
+          onToggleMute={toggleMute}
+          onToggleCamera={toggleCamera}
+          onSwitchCamera={switchCamera}
+          onToggleScreenShare={shareScreen}
+          onToggleSpeaker={toggleSpeaker}
           onEnd={endCall}
         />
       )}

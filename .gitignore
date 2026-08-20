@@ -1,0 +1,24 @@
+# Node
+node_modules/
+
+# Env / secrets
+.env
+
+# Obsidian vault (Docs/)
+Docs/.obsidian/workspace.json
+Docs/.obsidian/workspace-mobile.json
+Docs/.obsidian/cache/
+
+# Build output
+Frontend/dist/
+
+# Uploads
+Backend/uploads/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db

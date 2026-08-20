@@ -6,6 +6,7 @@ export default function useVideoCall({
   friend,
   callType,
   incomingOffer,
+  autoAccept,
   isOpen,
   onClose,
 }) {
@@ -13,14 +14,22 @@ export default function useVideoCall({
   const remoteVideoRef = useRef(null);
   const peerConnection = useRef(null);
   const localStream = useRef(null);
+  const remoteStream = useRef(null);
+  const cameraTrack = useRef(null);
+  const screenTrack = useRef(null);
   const pendingCandidates = useRef([]);
 
   const [callAccepted, setCallAccepted] = useState(false);
   const [isRinging, setIsRinging] = useState(false);
   const [callFailed, setCallFailed] = useState(false);
   const [connectionState, setConnectionState] = useState("new");
+  const [isMuted, setIsMuted] = useState(false);
+  const [isCameraOff, setIsCameraOff] = useState(false);
+  const [isFrontCamera, setIsFrontCamera] = useState(true);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [isSpeakerOn, setIsSpeakerOn] = useState(true);
 
-  const { playRingtone, stopRingtone } = useRingtone();
+  const { stopRingtone } = useRingtone();
 
   const servers = {
     iceServers: [
@@ -37,25 +46,106 @@ export default function useVideoCall({
   };
 
   // =================================
-  // INITIAL SETUP
+  // GET LOCAL STREAM
   // =================================
-  useEffect(() => {
-    if (!isOpen) return;
+  const getLocalStream = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: callType === "video",
+        audio: true,
+      });
 
-    // Reset state
-    setCallAccepted(false);
-    setCallFailed(false);
-    pendingCandidates.current = [];
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
 
-    if (incomingOffer) {
-      setIsRinging(true);
-      playRingtone();
-    } else {
-      startOutgoingCall();
+      cameraTrack.current = stream.getVideoTracks()[0] || null;
+
+      return stream;
+    } catch (err) {
+      console.error("Error getting local stream:", err);
+      setCallFailed(true);
+      throw err;
+    }
+  };
+
+  // =================================
+  // CLEANUP
+  // =================================
+  const cleanup = () => {
+    stopRingtone();
+
+    if (peerConnection.current) {
+      peerConnection.current.close();
+      peerConnection.current = null;
     }
 
-    return () => cleanup();
-  }, [isOpen]);
+    if (localStream.current) {
+      localStream.current.getTracks().forEach((track) => {
+        track.stop();
+      });
+      localStream.current = null;
+    }
+
+    if (screenTrack.current) {
+      screenTrack.current.onended = null;
+      screenTrack.current.stop();
+      screenTrack.current = null;
+    }
+
+    cameraTrack.current = null;
+    remoteStream.current = null;
+
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = null;
+    }
+
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = null;
+    }
+
+    pendingCandidates.current = [];
+
+    setIsMuted(false);
+    setIsCameraOff(false);
+    setIsFrontCamera(true);
+    setIsScreenSharing(false);
+    setIsSpeakerOn(true);
+  };
+
+  // =================================
+  // HANDLE CALL END
+  // =================================
+  const handleCallEnd = () => {
+    stopRingtone();
+    cleanup();
+    onClose();
+  };
+
+  // =================================
+  // END CALL
+  // =================================
+  const endCall = () => {
+    getSocket()?.emit("endCall", {
+      toUserId: friend._id,
+    });
+
+    cleanup();
+    onClose();
+  };
+
+  // =================================
+  // HANDLE CALL FAILURE
+  // =================================
+  const handleCallFailure = (message = "Call failed") => {
+    console.log("Call failed:", message);
+    setCallFailed(true);
+    stopRingtone();
+
+    setTimeout(() => {
+      endCall();
+    }, 2000);
+  };
 
   // =================================
   // CREATE PEER CONNECTION
@@ -93,34 +183,13 @@ export default function useVideoCall({
 
     // Handle remote stream
     pc.ontrack = (event) => {
+      remoteStream.current = event.streams[0];
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = event.streams[0];
       }
     };
 
     return pc;
-  };
-
-  // =================================
-  // GET LOCAL STREAM
-  // =================================
-  const getLocalStream = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: callType === "video",
-        audio: true,
-      });
-
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
-
-      return stream;
-    } catch (err) {
-      console.error("Error getting local stream:", err);
-      setCallFailed(true);
-      throw err;
-    }
   };
 
   // =================================
@@ -170,6 +239,9 @@ export default function useVideoCall({
   // =================================
   const acceptCall = async () => {
     try {
+      // Already connecting/connected (e.g. auto-accept raced a manual click).
+      if (peerConnection.current) return;
+
       stopRingtone();
 
       // Get local stream
@@ -214,6 +286,171 @@ export default function useVideoCall({
       handleCallFailure(err.message);
     }
   };
+
+  // =================================
+  // TOGGLE MUTE
+  // =================================
+  const toggleMute = () => {
+    const next = !isMuted;
+    (localStream.current?.getAudioTracks() || []).forEach((track) => {
+      track.enabled = !next;
+    });
+    setIsMuted(next);
+  };
+
+  // =================================
+  // TOGGLE CAMERA
+  // =================================
+  const toggleCamera = () => {
+    const next = !isCameraOff;
+    (localStream.current?.getVideoTracks() || []).forEach((track) => {
+      track.enabled = !next;
+    });
+    setIsCameraOff(next);
+  };
+
+  // =================================
+  // SWITCH CAMERA
+  // =================================
+  const switchCamera = async () => {
+    if (isScreenSharing) return;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: isFrontCamera ? "environment" : "user" },
+        audio: false,
+      });
+
+      const newTrack = stream.getVideoTracks()[0];
+      if (!newTrack) return;
+
+      (localStream.current?.getVideoTracks() || []).forEach((track) => {
+        localStream.current.removeTrack(track);
+        track.stop();
+      });
+
+      localStream.current?.addTrack(newTrack);
+      cameraTrack.current = newTrack;
+
+      const sender = peerConnection.current
+        ?.getSenders?.()
+        .find((s) => s.track?.kind === "video");
+      if (sender) await sender.replaceTrack(newTrack);
+
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStream.current;
+      }
+
+      setIsFrontCamera(!isFrontCamera);
+      setIsCameraOff(false);
+    } catch (err) {
+      console.error("Camera switch error:", err);
+    }
+  };
+
+  // =================================
+  // TOGGLE SCREEN SHARE
+  // =================================
+  const shareScreen = async () => {
+    if (isScreenSharing) {
+      stopScreenShare();
+      return;
+    }
+
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+
+      screenTrack.current = displayStream.getVideoTracks()[0];
+      if (!screenTrack.current) return;
+
+      const sender = peerConnection.current
+        ?.getSenders?.()
+        .find((s) => s.track?.kind === "video");
+      if (sender) await sender.replaceTrack(screenTrack.current);
+
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = new MediaStream([
+          screenTrack.current,
+        ]);
+      }
+
+      screenTrack.current.onended = () => {
+        screenTrack.current = null;
+        setIsScreenSharing(false);
+        revertToCameraTrack();
+      };
+
+      setIsScreenSharing(true);
+    } catch (err) {
+      console.error("Screen share error:", err);
+    }
+  };
+
+  const stopScreenShare = () => {
+    if (screenTrack.current) {
+      screenTrack.current.onended = null;
+      screenTrack.current.stop();
+      screenTrack.current = null;
+    }
+    setIsScreenSharing(false);
+    revertToCameraTrack();
+  };
+
+  const revertToCameraTrack = () => {
+    const sender = peerConnection.current
+      ?.getSenders?.()
+      .find((s) => s.track?.kind === "video");
+    if (sender && cameraTrack.current) {
+      sender.replaceTrack(cameraTrack.current).catch(() => {});
+    }
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream.current;
+    }
+  };
+
+  // =================================
+  // TOGGLE SPEAKER
+  // =================================
+  const toggleSpeaker = () => {
+    const next = !isSpeakerOn;
+    setIsSpeakerOn(next);
+
+    if (remoteVideoRef.current?.setSinkId) {
+      remoteVideoRef.current
+        .setSinkId(next ? "default" : "default")
+        .catch(() => {});
+    }
+
+    (remoteStream.current?.getAudioTracks() || []).forEach((track) => {
+      track.enabled = next;
+    });
+  };
+
+  // =================================
+  // INITIAL SETUP
+  // =================================
+  useEffect(() => {
+    if (!isOpen) return;
+
+    // Reset state
+    setCallAccepted(false);
+    setCallFailed(false);
+    pendingCandidates.current = [];
+
+    if (incomingOffer) {
+      setIsRinging(true);
+      // If the popup was already accepted, connect immediately.
+      if (autoAccept) acceptCall();
+    } else {
+      startOutgoingCall();
+    }
+
+    return () => cleanup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   // =================================
   // SOCKET EVENTS
@@ -274,7 +511,7 @@ export default function useVideoCall({
       }, 2000);
     });
 
-    socket.on("callFailed", ({ reason }) => {
+    socket.on("callFailed", () => {
       setCallFailed(true);
       stopRingtone();
       setTimeout(() => {
@@ -290,70 +527,8 @@ export default function useVideoCall({
       socket.off("callRejected");
       socket.off("callFailed");
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // =================================
-  // HANDLE CALL FAILURE
-  // =================================
-  const handleCallFailure = (message = "Call failed") => {
-    console.log("Call failed:", message);
-    setCallFailed(true);
-    stopRingtone();
-
-    setTimeout(() => {
-      endCall();
-    }, 2000);
-  };
-
-  // =================================
-  // HANDLE CALL END
-  // =================================
-  const handleCallEnd = () => {
-    stopRingtone();
-    cleanup();
-    onClose();
-  };
-
-  // =================================
-  // CLEANUP
-  // =================================
-  const cleanup = () => {
-    stopRingtone();
-
-    if (peerConnection.current) {
-      peerConnection.current.close();
-      peerConnection.current = null;
-    }
-
-    if (localStream.current) {
-      localStream.current.getTracks().forEach((track) => {
-        track.stop();
-      });
-      localStream.current = null;
-    }
-
-    if (localVideoRef.current) {
-      localVideoRef.current.srcObject = null;
-    }
-
-    if (remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = null;
-    }
-
-    pendingCandidates.current = [];
-  };
-
-  // =================================
-  // END CALL
-  // =================================
-  const endCall = () => {
-    getSocket()?.emit("endCall", {
-      toUserId: friend._id,
-    });
-
-    cleanup();
-    onClose();
-  };
 
   return {
     localVideoRef,
@@ -362,7 +537,16 @@ export default function useVideoCall({
     isRinging,
     callFailed,
     connectionState,
+    isMuted,
+    isCameraOff,
+    isScreenSharing,
+    isSpeakerOn,
     acceptCall,
     endCall,
+    toggleMute,
+    toggleCamera,
+    switchCamera,
+    shareScreen,
+    toggleSpeaker,
   };
 }

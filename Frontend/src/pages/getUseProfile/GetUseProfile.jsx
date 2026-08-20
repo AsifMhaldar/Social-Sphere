@@ -24,6 +24,7 @@ function GetUserProfile() {
     fetchUserPosts,
     handleLike,
     handleFollow,
+    handleCancelRequest,
     handleUnfollow,
     goToMessages,
     goBack,
@@ -95,6 +96,7 @@ function GetUserProfile() {
               postsCount={posts.length}
               followLoading={followLoading}
               handleFollow={handleFollow}
+              handleCancelRequest={handleCancelRequest}
               handleUnfollow={handleUnfollow}
               goToMessages={goToMessages}
             />

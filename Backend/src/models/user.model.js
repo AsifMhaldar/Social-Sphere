@@ -59,6 +59,14 @@ const userSchema = new Schema({
     views:{
         type: Number,
         default: 0
+    },
+    blocked:{
+        type: Array,
+        default: []
+    },
+    saved:{
+        type: Array,
+        default: []
     }
 }, { timestamps:true })
 

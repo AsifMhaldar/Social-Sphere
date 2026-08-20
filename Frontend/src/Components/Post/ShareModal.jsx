@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import API from "../../utils/axiosClient";
+import { getSocket } from "../../utils/socket";
 
 export default function ShareModal({ isOpen, onClose, post, currentUser }) {
   const [users, setUsers] = useState([]);
@@ -28,9 +29,23 @@ export default function ShareModal({ isOpen, onClose, post, currentUser }) {
         receiverId,
       });
 
-      await API.post("/chat/message", {
+      const msgRes = await API.post("/chat/message", {
         conversationId: convoRes.data._id,
         postId: post._id,
+      });
+
+      const receiverMember = convoRes.data.members?.find(
+        (m) => m?.toString?.() !== currentUser?._id?.toString?.()
+      );
+
+      getSocket()?.emit("sendMessage", {
+        conversationId: convoRes.data._id,
+        receiverId: receiverMember || receiverId,
+        text: "",
+        messageId: msgRes.data._id,
+        messageType: "post",
+        postId: post._id,
+        post,
       });
 
       setTimeout(() => {

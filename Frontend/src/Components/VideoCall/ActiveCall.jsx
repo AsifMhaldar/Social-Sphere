@@ -1,4 +1,34 @@
 import React from "react";
+import {
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+  SwitchCamera,
+  MonitorUp,
+  Volume2,
+  VolumeX,
+  PhoneOff,
+} from "lucide-react";
+
+function ControlButton({ icon, onClick, active, danger, label }) {
+  const Icon = icon;
+  return (
+    <button
+      onClick={onClick}
+      title={label}
+      className={`flex items-center justify-center w-12 h-12 rounded-full transition-colors cursor-pointer ${
+        danger
+          ? "bg-red-600 hover:bg-red-700"
+          : active
+            ? "bg-white text-gray-900 hover:bg-gray-200"
+            : "bg-gray-700 hover:bg-gray-600"
+      }`}
+    >
+      <Icon className="w-5 h-5" />
+    </button>
+  );
+}
 
 export default function ActiveCall({
   callType,
@@ -6,8 +36,19 @@ export default function ActiveCall({
   formattedTime,
   localVideoRef,
   remoteVideoRef,
+  isMuted,
+  isCameraOff,
+  isScreenSharing,
+  isSpeakerOn,
+  onToggleMute,
+  onToggleCamera,
+  onSwitchCamera,
+  onToggleScreenShare,
+  onToggleSpeaker,
   onEnd,
 }) {
+  const isVideo = callType === "video";
+
   return (
     <>
       {/* Timer */}
@@ -16,7 +57,7 @@ export default function ActiveCall({
       </div>
 
       {/* Video Call UI */}
-      {callType === "video" ? (
+      {isVideo ? (
         <div className="relative w-full max-w-4xl mx-auto">
           {/* Remote Video */}
           <video
@@ -32,7 +73,9 @@ export default function ActiveCall({
             autoPlay
             playsInline
             muted
-            className="absolute bottom-4 right-4 w-48 h-36 rounded-lg border-2 border-white bg-gray-800 object-cover"
+            className={`absolute bottom-4 right-4 w-48 h-36 rounded-lg border-2 border-white bg-gray-800 object-cover ${
+              isCameraOff ? "hidden" : ""
+            }`}
           />
         </div>
       ) : (
@@ -50,13 +93,53 @@ export default function ActiveCall({
         </div>
       )}
 
-      {/* End Call Button */}
-      <button
-        onClick={onEnd}
-        className="mt-6 bg-red-600 hover:bg-red-700 px-8 py-3 rounded-full font-semibold transition-colors cursor-pointer"
-      >
-        End Call
-      </button>
+      {/* In-Call Controls */}
+      <div className="flex items-center gap-4 mt-6">
+        <ControlButton
+          icon={isMuted ? MicOff : Mic}
+          onClick={onToggleMute}
+          active={isMuted}
+          label={isMuted ? "Unmute" : "Mute"}
+        />
+
+        {isVideo && (
+          <>
+            <ControlButton
+              icon={isCameraOff ? VideoOff : Video}
+              onClick={onToggleCamera}
+              active={isCameraOff}
+              label={isCameraOff ? "Turn camera on" : "Turn camera off"}
+            />
+
+            <ControlButton
+              icon={SwitchCamera}
+              onClick={onSwitchCamera}
+              label="Switch camera"
+            />
+
+            <ControlButton
+              icon={MonitorUp}
+              onClick={onToggleScreenShare}
+              active={isScreenSharing}
+              label={isScreenSharing ? "Stop sharing" : "Share screen"}
+            />
+          </>
+        )}
+
+        <ControlButton
+          icon={isSpeakerOn ? Volume2 : VolumeX}
+          onClick={onToggleSpeaker}
+          active={!isSpeakerOn}
+          label={isSpeakerOn ? "Mute speaker" : "Unmute speaker"}
+        />
+
+        <ControlButton
+          icon={PhoneOff}
+          onClick={onEnd}
+          danger
+          label="End call"
+        />
+      </div>
     </>
   );
 }

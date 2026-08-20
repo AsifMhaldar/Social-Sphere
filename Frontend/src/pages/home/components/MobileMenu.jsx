@@ -1,7 +1,10 @@
 import { NavLink } from "react-router-dom";
 import { LogOut } from "lucide-react";
+import { useNotifications } from "../../../context/notificationContext";
 
 export default function MobileMenu({ user, navItems, setMobileMenuOpen }) {
+  const { pendingCount } = useNotifications();
+
   return (
     <>
       {/* Backdrop */}
@@ -55,6 +58,11 @@ export default function MobileMenu({ user, navItems, setMobileMenuOpen }) {
               >
                 <item.icon size={20} />
                 <span>{item.label}</span>
+                {item.to === "/notifications" && pendingCount > 0 && (
+                  <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
+                    {pendingCount > 99 ? "99+" : pendingCount}
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>

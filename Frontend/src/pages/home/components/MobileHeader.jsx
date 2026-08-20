@@ -6,6 +6,7 @@ export default function MobileHeader({
   mobileMenuOpen,
   setMobileMenuOpen,
   goToMessages,
+  goToFriends,
 }) {
   return (
     <header
@@ -31,9 +32,9 @@ export default function MobileHeader({
         </div>
         <div className="flex items-center gap-1">
           <button
-            onClick={goToMessages}
+            onClick={goToFriends}
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            title="Messages"
+            title="Friends"
           >
             <Sparkles size={22} />
           </button>

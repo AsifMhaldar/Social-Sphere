@@ -16,7 +16,7 @@ export default function CommentSection({
       setLoadingComments(true);
       const res = await API.get(`/comments/${postId}`);
       setComments(res.data);
-    } catch (err) {
+    } catch {
       console.error("Failed to fetch comments");
     } finally {
       setLoadingComments(false);
@@ -32,7 +32,7 @@ export default function CommentSection({
       });
       setComments((prev) => [res.data, ...prev]);
       setCommentText("");
-    } catch (err) {
+    } catch {
       console.error("Comment failed");
     }
   };
@@ -41,7 +41,7 @@ export default function CommentSection({
     try {
       await API.delete(`/comments/${commentId}`);
       setComments((prev) => prev.filter((c) => c._id !== commentId));
-    } catch (err) {
+    } catch {
       console.error("Delete failed");
     }
   };

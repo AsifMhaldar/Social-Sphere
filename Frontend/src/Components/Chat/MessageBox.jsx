@@ -47,6 +47,7 @@ export default function MessageBox({ messages, currentUser, loading }) {
   };
 
   const formatMessageTime = (timestamp) => {
+    if (!timestamp) return "";
     const date = new Date(timestamp);
     const now = new Date();
     const diff = now - date;
@@ -152,7 +153,7 @@ export default function MessageBox({ messages, currentUser, loading }) {
                         ${isOwn ? 'justify-end' : 'justify-start'}
                       `}>
                         <span className="text-[10px] md:text-xs text-gray-400">
-                          {formatMessageTime(msg.createdAt || Date.now())}
+                          {formatMessageTime(msg.createdAt)}
                         </span>
                         
                         {/* Show status on hover or always for last message */}

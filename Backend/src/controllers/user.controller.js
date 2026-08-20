@@ -1,4 +1,4 @@
-const redisClient = require("../config/redis");
+// const redisClient = require("../config/redis");
 const User = require("../models/user.model");  // this is schema to imoprt in this file
 const validate = require("../utils/validate");
 const bcrypt = require('bcrypt');
@@ -120,8 +120,8 @@ const logout = async (req, res)=>{
         const payload = jwt.decode(token);
         
 
-        await redisClient.set(`token:${token}`, "Blocked");
-        await redisClient.expireAt(`token:${token}`, payload.exp);
+        // await redisClient.set(`token:${token}`, "Blocked");
+        // await redisClient.expireAt(`token:${token}`, payload.exp);
 
 
         res.cookie("token", null, {expires: new Date(Date.now())}); 
@@ -164,12 +164,53 @@ const adminRegister = async(req, res)=>{
 
 const getAllUsers = async (req, res) => {
   try {
+    const me = req.result;
+
     const users = await User.find(
-      { _id: { $ne: req.result._id } }, // exclude logged in user
-      "firstName email profilePic"
+      {
+        // Show everyone except myself and users who blocked me,
+        // so people I've blocked stay findable (to unblock).
+        _id: { $ne: me._id },
+        blocked: { $nin: [me._id] },
+      },
+      "firstName lastName email profilePic"
     );
 
     res.status(200).json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const blockUser = async (req, res) => {
+  try {
+    const me = req.result;
+    const { userId } = req.body;
+
+    if (!userId || userId === me._id.toString()) {
+      return res.status(400).json({ message: "Invalid user" });
+    }
+
+    if (!me.blocked.some((id) => id.toString() === userId)) {
+      me.blocked.push(userId);
+      await me.save();
+    }
+
+    res.status(200).json({ message: "User blocked", blocked: me.blocked });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const unblockUser = async (req, res) => {
+  try {
+    const me = req.result;
+    const { userId } = req.body;
+
+    me.blocked = me.blocked.filter((id) => id.toString() !== userId);
+    await me.save();
+
+    res.status(200).json({ message: "User unblocked", blocked: me.blocked });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -196,4 +237,4 @@ const getAllUsers = async (req, res) => {
 // }
 
 
-module.exports = {register, login, logout, adminRegister, getAllUsers};
+module.exports = {register, login, logout, adminRegister, getAllUsers, blockUser, unblockUser};

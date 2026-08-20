@@ -4,10 +4,14 @@ import {
   getMessages,
   sendMessage,
   createConversation,
+  uploadChatFile,
+  toggleReaction,
+  deleteMessage,
 } from "../../../utils/chatApi";
 
 /**
- * Handles: open chat, send message, typing indicator, call actions.
+ * Handles: open chat, send text, send image, send voice, reactions, delete.
+ * (Call actions now come from the global CallProvider.)
  */
 export function useChat({
   userId,
@@ -15,17 +19,19 @@ export function useChat({
   setSidebarOpen,
   setMessages,
   setUnreadCounts,
-  setSelectedCallType,
-  setShowCallModal,
-  setIncomingCall,
-  callTypeIncoming,
-  incomingCall,
   onlineUsers,
+  currentChat,
+  setCurrentChat,
+  messages,
 }) {
-  const [currentChat, setCurrentChat] = useState(null);
   const [selectedUserId, setSelectedUserId] = useState(null);
+  const [friendUser, setFriendUser] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [blockedByOther, setBlockedByOther] = useState(false);
   const typingTimeout = useRef(null);
+
+  // Conversation members can be unpopulated id strings OR populated user objects.
+  const toId = (m) => (typeof m === "string" ? m : m?._id);
 
   // ── Helpers ──────────────────────────────────────────────
   const isUserOnline = (id) => onlineUsers.includes(id);
@@ -36,7 +42,13 @@ export function useChat({
       minute: "2-digit",
     });
 
-  const currentChatFriend = currentChat?.members.find((m) => m !== userId);
+  // The populated user object for the friend (used for header, calls, etc.)
+  const currentChatFriend = friendUser;
+
+  // The friend's id string, robust to populated/unpopulated members
+  const currentChatReceiverId = currentChat?.members
+    .map(toId)
+    .find((id) => id !== userId);
 
   // ── Open a chat ───────────────────────────────────────────
   const openChatWithUser = async (selectedUser, event) => {
@@ -48,6 +60,8 @@ export function useChat({
 
     setLoading(true);
     setSelectedUserId(selectedUser._id);
+    setFriendUser(selectedUser);
+    setBlockedByOther(false);
 
     try {
       const convRes = await createConversation({
@@ -68,6 +82,7 @@ export function useChat({
       if (isMobile) setSidebarOpen(false);
     } catch (error) {
       console.error("Error opening chat:", error);
+      if (error?.response?.status === 403) setBlockedByOther(true);
     } finally {
       setLoading(false);
     }
@@ -75,11 +90,9 @@ export function useChat({
 
   // ── Send message ──────────────────────────────────────────
   const handleSend = async (text) => {
-    if (!currentChat || !text.trim()) return;
+    if (!currentChat || !text.trim() || !currentChatReceiverId) return;
 
-    const receiverId = currentChat.members.find(
-      (m) => m._id !== userId
-    )?._id;
+    const receiverId = currentChatReceiverId;
 
     const tempMessage = {
       _id: Date.now().toString(),
@@ -128,6 +141,7 @@ export function useChat({
       }
     } catch (error) {
       console.error("Error sending message:", error);
+      if (error?.response?.status === 403) setBlockedByOther(true);
       setMessages((prev) =>
         prev.map((msg) =>
           msg._id === tempMessage._id ? { ...msg, status: "failed" } : msg
@@ -136,42 +150,218 @@ export function useChat({
     }
   };
 
+  // ── Send image ────────────────────────────────────────────
+  const handleSendImage = async (file) => {
+    if (!currentChat || !currentChatReceiverId || !file) return;
+
+    const receiverId = currentChatReceiverId;
+    const tempId = Date.now().toString();
+
+    const tempMessage = {
+      _id: tempId,
+      conversationId: currentChat._id,
+      sender: userId,
+      text: "",
+      messageType: "image",
+      imageUrl: URL.createObjectURL(file),
+      createdAt: new Date().toISOString(),
+      status: "uploading",
+    };
+
+    setMessages((prev) => [...prev, tempMessage]);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const uploadRes = await uploadChatFile(formData);
+      const imageUrl = uploadRes.data.url;
+
+      const res = await sendMessage({
+        conversationId: currentChat._id,
+        sender: userId,
+        imageUrl,
+      });
+
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === tempId ? { ...res.data, status: "sent" } : msg
+        )
+      );
+
+      getSocket()?.emit("sendMessage", {
+        conversationId: currentChat._id,
+        senderId: userId,
+        receiverId,
+        text: "",
+        messageId: res.data._id,
+        messageType: "image",
+        imageUrl,
+      });
+    } catch (error) {
+      console.error("Error sending image:", error);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === tempId ? { ...msg, status: "failed" } : msg
+        )
+      );
+    }
+  };
+
+  // ── Send voice ────────────────────────────────────────────
+  const handleSendVoice = async (audioBlob, duration) => {
+    if (!currentChat || !currentChatReceiverId || !audioBlob) return;
+
+    const receiverId = currentChatReceiverId;
+    const tempId = Date.now().toString();
+
+    const tempMessage = {
+      _id: tempId,
+      conversationId: currentChat._id,
+      sender: userId,
+      text: "",
+      messageType: "voice",
+      audioUrl: URL.createObjectURL(audioBlob),
+      duration: duration || 0,
+      createdAt: new Date().toISOString(),
+      status: "uploading",
+    };
+
+    setMessages((prev) => [...prev, tempMessage]);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", audioBlob, "voice.webm");
+      formData.append("duration", String(duration || 0));
+      const uploadRes = await uploadChatFile(formData);
+      const audioUrl = uploadRes.data.url;
+
+      const res = await sendMessage({
+        conversationId: currentChat._id,
+        sender: userId,
+        audioUrl,
+        duration: duration || 0,
+      });
+
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === tempId ? { ...res.data, status: "sent" } : msg
+        )
+      );
+
+      getSocket()?.emit("sendMessage", {
+        conversationId: currentChat._id,
+        senderId: userId,
+        receiverId,
+        text: "",
+        messageId: res.data._id,
+        messageType: "voice",
+        audioUrl,
+        duration: duration || 0,
+      });
+    } catch (error) {
+      console.error("Error sending voice:", error);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg._id === tempId ? { ...msg, status: "failed" } : msg
+        )
+      );
+    }
+  };
+
+  // ── Reaction ──────────────────────────────────────────────
+  const handleReaction = async (messageId, emoji) => {
+    if (!currentChat || !currentChatReceiverId || !messageId) return;
+
+    const receiverId = currentChatReceiverId;
+
+    const target = messages.find((m) => m._id === messageId);
+    const myReaction = (target?.reactions || []).find(
+      (r) => (r.user?._id || r.user) === userId
+    );
+    const add = !(myReaction && myReaction.emoji === emoji);
+
+    // Optimistic update
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m._id !== messageId) return m;
+        const reactions = [...(m.reactions || [])];
+        const myIdx = reactions.findIndex(
+          (r) => (r.user?._id || r.user) === userId
+        );
+        const sameEmojiIdx = reactions.findIndex(
+          (r) =>
+            (r.user?._id || r.user) === userId && r.emoji === emoji
+        );
+
+        if (sameEmojiIdx >= 0) {
+          reactions.splice(sameEmojiIdx, 1);
+        } else {
+          if (myIdx >= 0) reactions.splice(myIdx, 1);
+          reactions.push({ user: { _id: userId }, emoji });
+        }
+        return { ...m, reactions };
+      })
+    );
+
+    getSocket()?.emit("messageReaction", {
+      conversationId: currentChat._id,
+      receiverId,
+      messageId,
+      userId,
+      emoji,
+      add,
+    });
+
+    try {
+      await toggleReaction({ messageId, emoji });
+    } catch (error) {
+      console.error("Reaction error:", error);
+    }
+  };
+
+  // ── Delete (unsend) ───────────────────────────────────────
+  const handleDelete = async (messageId) => {
+    if (!currentChat || !currentChatReceiverId || !messageId) return;
+
+    const receiverId = currentChatReceiverId;
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m._id === messageId
+          ? {
+              ...m,
+              deleted: true,
+              messageType: "deleted",
+              text: "",
+              imageUrl: "",
+              audioUrl: "",
+              reactions: [],
+            }
+          : m
+      )
+    );
+
+    getSocket()?.emit("deleteMessage", {
+      conversationId: currentChat._id,
+      receiverId,
+      messageId,
+    });
+
+    try {
+      await deleteMessage(messageId);
+    } catch (error) {
+      console.error("Delete message error:", error);
+    }
+  };
+
   // ── Typing indicator ──────────────────────────────────────
   const handleTyping = () => {
-    const receiverId = currentChat?.members.find(
-      (m) => (typeof m === "string" ? m : m._id) !== userId
-    );
-    if (!receiverId) return;
+    if (!currentChatReceiverId) return;
 
-    getSocket()?.emit("typing", {
-      receiverId:
-        typeof receiverId === "string" ? receiverId : receiverId?._id,
-    });
+    getSocket()?.emit("typing", { receiverId: currentChatReceiverId });
 
     clearTimeout(typingTimeout.current);
     typingTimeout.current = setTimeout(() => {}, 2000);
-  };
-
-  // ── Call helpers ──────────────────────────────────────────
-  const startCall = (type) => {
-    if (!currentChatFriend) return;
-    const friend = currentChat.members.find(
-      (m) => (typeof m === "string" ? m : m._id) !== userId
-    );
-    if (!friend) return;
-    setSelectedCallType(type);
-    setShowCallModal(true);
-  };
-
-  const acceptCall = () => {
-    setSelectedCallType(callTypeIncoming);
-    setShowCallModal(true);
-    setTimeout(() => setIncomingCall(null), 0);
-  };
-
-  const rejectCall = () => {
-    getSocket()?.emit("endCall", { toUserId: incomingCall.fromUserId });
-    setIncomingCall(null);
   };
 
   return {
@@ -181,11 +371,13 @@ export function useChat({
     currentChatFriend,
     isUserOnline,
     formatMessageTime,
+    blockedByOther,
     openChatWithUser,
     handleSend,
+    handleSendImage,
+    handleSendVoice,
+    handleReaction,
+    handleDelete,
     handleTyping,
-    startCall,
-    acceptCall,
-    rejectCall,
   };
 }

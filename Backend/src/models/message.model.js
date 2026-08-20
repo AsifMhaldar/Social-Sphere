@@ -31,9 +31,42 @@ const messageSchema = new mongoose.Schema(
 
     messageType: {
       type: String,
-      enum: ["text", "post"],
+      enum: ["text", "post", "image", "voice", "deleted"],
       default: "text",
     },
+
+    imageUrl: {
+      type: String,
+      default: "",
+    },
+
+    audioUrl: {
+      type: String,
+      default: "",
+    },
+
+    duration: {
+      type: Number,
+      default: 0,
+    },
+
+    deleted: {
+      type: Boolean,
+      default: false,
+    },
+
+    reactions: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+        },
+        emoji: {
+          type: String,
+          default: "",
+        },
+      },
+    ],
   },
   { timestamps: true }
 );

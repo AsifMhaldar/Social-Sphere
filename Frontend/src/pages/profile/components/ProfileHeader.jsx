@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 export default function ProfileHeader({
   profile,
@@ -43,14 +44,14 @@ export default function ProfileHeader({
               <div className="text-2xl font-bold text-gray-900">{profile.user?.postCount || postsCount}</div>
               <div className="text-gray-500 text-sm">Posts</div>
             </div>
-            <div className="text-center">
+            <Link to="/friends?tab=followers" className="text-center hover:text-blue-600 transition-colors">
               <div className="text-2xl font-bold text-gray-900">{profile.user?.followersCount || 0}</div>
               <div className="text-gray-500 text-sm">Followers</div>
-            </div>
-            <div className="text-center">
+            </Link>
+            <Link to="/friends?tab=following" className="text-center hover:text-blue-600 transition-colors">
               <div className="text-2xl font-bold text-gray-900">{profile.user?.followingCount || 0}</div>
               <div className="text-gray-500 text-sm">Following</div>
-            </div>
+            </Link>
           </div>
           
           {profile.user?.bio && (

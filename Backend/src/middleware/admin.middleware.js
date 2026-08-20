@@ -1,7 +1,7 @@
 
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
-const redisClient = require('../config/redis')
+// const redisClient = require('../config/redis')
 
 const adminMiddleware = async(req, res, next)=>{
 
@@ -29,11 +29,11 @@ const adminMiddleware = async(req, res, next)=>{
             throw new Error("User doesn't Exist...");
         }
 
-        const isBlocked = await redisClient.exists(`token:${token}`);
+        // const isBlocked = await redisClient.exists(`token:${token}`);
 
-        if(isBlocked){
-            throw new Error("Invalid token");
-        }
+        // if(isBlocked){
+        //     throw new Error("Invalid token");
+        // }
 
         // Expose user as `req.result` and `req.user` for consistency
         req.result = result;

@@ -53,7 +53,7 @@ export default function ConversationList({
 
       {/* INBOX TAB */}
       {activeTab === "inbox" &&
-        conversations.map((conv, index) => {
+        conversations.map((conv) => {
           const friend = conv.members.find(
             (m) => m._id !== currentUser._id
           );
@@ -127,7 +127,7 @@ export default function ConversationList({
 
       {/* USERS TAB */}
       {activeTab === "users" &&
-        users.map((u, index) => (
+        users.map((u) => (
           <div
             key={u._id}
             onClick={() => onUserSelect(u)}

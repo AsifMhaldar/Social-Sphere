@@ -1,17 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import {
-  Home as HomeIcon,
-  Search as SearchIcon,
-  Compass,
-  Bell,
-  Mail,
-  Bookmark,
-  Grid3X3,
-  Users,
-  User,
-} from "lucide-react";
 
 import API from "../../utils/axiosClient";
 import MobileHeader from "./components/MobileHeader";
@@ -19,6 +8,7 @@ import MobileMenu from "./components/MobileMenu";
 import Sidebar from "./components/Sidebar";
 import FeedSection from "./components/FeedSection";
 import BottomNav from "./components/BottomNav";
+import { buildNavItems, buildBottomNavItems } from "./navItems";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -75,26 +65,11 @@ export default function Home() {
 
   // ── Navigation ───────────────────────────────────────────────
   const goToMessages = () => navigate("/messages");
+  const goToFriends = () => navigate("/friends");
 
-  const navItems = [
-    { icon: HomeIcon,   label: "Home",          to: "/home" },
-    { icon: SearchIcon, label: "Search",        to: "/search" },
-    { icon: Compass,    label: "Explore",       to: "/explore" },
-    { icon: Bell,       label: "Notifications", to: "/notifications" },
-    { icon: Mail,       label: "Messages",      to: "/messages" },
-    { icon: Bookmark,   label: "Saved",         to: "/saved" },
-    { icon: Grid3X3,    label: "Posts",         to: "/posts" },
-    { icon: Users,      label: "Friends",       to: "/friends" },
-    { icon: User,       label: "Profile",       to: `/profile/${user?._id}` },
-  ];
+  const navItems = buildNavItems(user?._id);
 
-  const bottomNavItems = [
-    { icon: HomeIcon,   label: "Home",          to: "/home" },
-    { icon: SearchIcon, label: "Search",        to: "/search" },
-    { icon: Compass,    label: "Explore",       to: "/explore" },
-    { icon: Bell,       label: "Notifications", to: "/notifications" },
-    { icon: User,       label: "Profile",       to: `/profile/${user?._id}` },
-  ];
+  const bottomNavItems = buildBottomNavItems(user?._id);
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
@@ -104,6 +79,7 @@ export default function Home() {
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
         goToMessages={goToMessages}
+        goToFriends={goToFriends}
       />
 
       {/* Mobile Menu Overlay */}

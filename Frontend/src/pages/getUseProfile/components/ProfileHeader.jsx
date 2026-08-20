@@ -1,11 +1,12 @@
 import React from 'react';
-import { Loader, UserCheck, UserPlus, Send, Settings } from 'lucide-react';
+import { Loader, UserCheck, UserPlus, Send, Settings, UserMinus } from 'lucide-react';
 
 export default function ProfileHeader({
   profile,
   postsCount,
   followLoading,
   handleFollow,
+  handleCancelRequest,
   handleUnfollow,
   goToMessages
 }) {
@@ -41,10 +42,18 @@ export default function ProfileHeader({
               {!profile.isOwnProfile ? (
                 <>
                   <button
-                    onClick={profile.user?.isFollowing ? handleUnfollow : handleFollow}
+                    onClick={
+                      profile.user?.isFollowing
+                        ? handleUnfollow
+                        : profile.user?.followRequestPending
+                        ? handleCancelRequest
+                        : handleFollow
+                    }
                     disabled={followLoading}
                     className={`flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-medium transition-all transform hover:scale-105 disabled:opacity-50 ${
                       profile.user?.isFollowing
+                        ? 'bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300'
+                        : profile.user?.followRequestPending
                         ? 'bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300'
                         : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30'
                     }`}
@@ -55,6 +64,11 @@ export default function ProfileHeader({
                       <>
                         <UserCheck className="w-4 h-4" />
                         <span className="hidden sm:inline">Following</span>
+                      </>
+                    ) : profile.user?.followRequestPending ? (
+                      <>
+                        <UserMinus className="w-4 h-4" />
+                        <span className="hidden sm:inline">Requested</span>
                       </>
                     ) : (
                       <>
